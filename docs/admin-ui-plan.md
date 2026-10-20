@@ -27,21 +27,31 @@ Each step below is intended to be handed to a small agent as a self-contained ta
 
 ---
 
-## Step 1 — Backend: admin exam listing + delete + access editing
+## Step 1 — Backend: admin exam listing + delete + access editing ✅ DONE
 
-**Files:** `backend/src/services/db/exam.ts`, `backend/src/api/admin.ts`, `backend/src/api/schemas.ts` (if a new schema is needed), `backend/src/types/shared/stubs.ts` (if the stub needs a `taskCount` field).
+**Commits**: [`6070578`](https://github.com/.../commit/6070578) (initial implementation), [`ef4bcba`](https://github.com/.../commit/ef4bcba) (paging support)
 
-1. Add `getAllExamsAdmin(this: ExamToolboxDatabase, sort?)` — returns **all** exams (no `accessFilter`), projected to a lightweight admin stub containing at least: `_id`, `courseName`, `semester`, `date`, `updatedAt`, `lastEditedBy`, `access`, and a computed task count (`tasks.reduce((n, g) => n + g.tasks.length, 0)`). Support sorting by date/owner/task count via a query param handled in the route (simplest: fetch all, sort in JS, since exam counts are small — confirm this is acceptable; don't prematurely build Mongo-side sort for a field that doesn't exist on documents, like task count).
-2. Add `deleteExamAdmin(this: ExamToolboxDatabase, id: string)` — deletes by `_id` only, no access filter.
-3. Add `setExamAccess(this: ExamToolboxDatabase, id: string, access: { users: string[]; groups?: string[] })` — updates just the `access` field of an exam, no ownership check.
-4. New admin routes in `admin.ts`:
-   - `GET /admin/exams` → `getAllExamsAdmin`.
-   - `DELETE /admin/exams/:examId` → `deleteExamAdmin`.
-   - `PUT /admin/exams/:examId/access` → body `{ users: string[], groups?: string[] }`, calls `setExamAccess`.
-     All three behind `checkAdmin`.
-5. Add/adjust `ExamStub`-like shared type if needed for the extra fields (task count). Prefer adding an `AdminExamStub` type in `backend/src/types/shared/stubs.ts`, then sync with `tools/copy_shared_types.sh`.
+**Files modified**:
 
-**Validation:** Deno unit test for `deleteExamAdmin`/`setExamAccess` next to `exam.ts` (follow existing test naming, e.g. look for `exam_test.ts` pattern elsewhere) if such tests exist for this module already; otherwise a minimal integration-style test matching existing conventions is enough. Run `deno test` for the touched files.
+- `backend/src/services/db/exam.ts` — added `getAllExamsAdmin`, `deleteExamAdmin`, `setExamAccess`
+- `backend/src/api/admin.ts` — three new admin routes behind `checkAdmin`
+- `backend/src/api/schemas.ts` — paging schema for exam list
+- `backend/src/types/shared/stubs.ts` — new `AdminExamStub` type with `taskCount`
+- `backend/src/services/db/exam_test.ts` — comprehensive unit tests (568 lines added)
+- API docs: `List all exams.yml`, `Delete exam.yml`, `Set exam access.yml`
+
+**Implementation summary**:
+
+1. **`getAllExamsAdmin(sort?, dir?, page?, limit?)`**: Returns paged results with pagination metadata (`{ items, paging: { total, page, limit, totalPages } }`). Projects lightweight stubs including `_id`, `courseName`, `semester`, `date`, `updatedAt`, `lastEditedBy`, `access`, and computed `taskCount`. Supports sorting by `date`, `owner`, or `taskCount` in asc/desc order. Implements Mongo-side pagination via aggregation pipeline with bounds enforcement (page ≥ 1, limit ≤ 100).
+2. **`deleteExamAdmin(id)`**: Deletes exam by `_id` only, no access filter. Returns `deletedCount` (0 or 1).
+3. **`setExamAccess(id, access)`**: Updates just the `access` field (`{ users: string[], groups?: string[] }`). Throws `HttpError(404)` if exam not found.
+4. **Admin routes**:
+   - `GET /admin/exams` — query params: `page`, `limit`, `sort`, `dir`
+   - `DELETE /admin/exams/:examId`
+   - `PUT /admin/exams/:examId/access` — body `{ users, groups }`
+5. **`AdminExamStub`** type added to shared stubs and synced to frontend.
+
+**Validation**: Full unit test coverage in `exam_test.ts` covering sorting (all fields/directions), paging (multi-page, bounds enforcement), delete success/missing, access update success/404.
 
 ---
 
