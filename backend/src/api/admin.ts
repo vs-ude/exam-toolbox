@@ -9,7 +9,7 @@ import {
 
 import { getConfig, type AppConfig } from '../config/mod.ts';
 import { syncLdapUsers } from '../services/auth.ts';
-import { AdminExamSortDir, AdminExamSortField } from '../services/db/exam.ts';
+import { AdminExamSortField, SortDir } from '../services/db/exam.ts';
 import { getOrCreateDb } from '../services/mod.ts';
 import { AppEnv } from '../types/context.ts';
 import { HandlerResult, HttpError } from '../types/handler.ts';
@@ -20,6 +20,8 @@ import {
   ErrorSchema,
   ExamAccessSchema,
   MessageSchema,
+  PaginatedResponseSchema,
+  PagingQuerySchema,
   UserSchema,
 } from './schemas.ts';
 
@@ -128,11 +130,11 @@ export function configureAdminRouter(): OpenAPIHono<AppEnv> {
       tags: ['Admin'],
       summary: 'List all exams',
       description:
-        'Returns lightweight stubs for every exam in the database, regardless of access lists. Optional `sort` (`date`, `owner` or `taskCount`) and `dir` (`asc`/`desc`) query params control the ordering.',
+        'Returns lightweight stubs for every exam in the database, regardless of access lists. Supports pagination via `page` and `limit` query params. Optional `sort` (`date`, `owner` or `taskCount`) and `dir` (`asc`/`desc`) query params control the ordering.',
       middleware: [checkAdmin],
       security: [{ Bearer: [] }],
       request: {
-        query: z.object({
+        query: PagingQuerySchema.extend({
           sort: z
             .enum(['date', 'owner', 'taskCount'])
             .optional()
@@ -146,9 +148,11 @@ export function configureAdminRouter(): OpenAPIHono<AppEnv> {
       responses: {
         200: {
           content: {
-            'application/json': { schema: z.array(AdminExamStubSchema) },
+            'application/json': {
+              schema: PaginatedResponseSchema(AdminExamStubSchema),
+            },
           },
-          description: 'All exams',
+          description: 'Paged list of exams',
         },
         403: {
           content: {
@@ -290,10 +294,18 @@ async function getUserObjects(c: Context<AppEnv>): Promise<HandlerResult> {
 
 async function getAdminExams(c: Context<AppEnv>): Promise<HandlerResult> {
   const sort = c.req.query('sort') as AdminExamSortField | undefined;
-  const dir = (c.req.query('dir') ?? 'asc') as AdminExamSortDir;
+  const dir = (c.req.query('dir') ?? 'asc') as SortDir;
+  const pageParam = c.req.query('page');
+  const limitParam = c.req.query('limit');
+
+  const page = pageParam ? Math.max(1, parseInt(pageParam, 10)) : 1;
+  const limit = limitParam
+    ? Math.max(1, Math.min(parseInt(limitParam, 10), 100))
+    : 20;
+
   const db = await getOrCreateDb();
-  const exams = await db.getAllExamsAdmin(sort, dir);
-  return { kind: 'json', status: 200, body: exams };
+  const result = await db.getAllExamsAdmin(sort, dir, page, limit);
+  return { kind: 'json', status: 200, body: result };
 }
 
 async function deleteAdminExam(c: Context<AppEnv>): Promise<HandlerResult> {

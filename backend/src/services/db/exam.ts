@@ -14,6 +14,14 @@ import { ExamToolboxDatabase } from '../mod.ts';
 
 import { accessFilter } from './helpers.ts';
 
+export type SortDir = 'asc' | 'desc';
+export interface PageMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 function newExamId(): string {
   return `exam:${newId()}`;
 }
@@ -175,31 +183,43 @@ export async function clearExams(this: ExamToolboxDatabase): Promise<number> {
 // ── Admin (no access filtering) ──────────────────────────────────────────────
 
 export type AdminExamSortField = 'date' | 'owner' | 'taskCount';
-export type AdminExamSortDir = 'asc' | 'desc';
+
+export interface AdminExamsResult {
+  items: AdminExamStub[];
+  paging: PageMeta;
+}
 
 /**
  * Returns lightweight stubs for every exam in the database, without access
  * filtering. Assumes the caller is an admin (vetted by other mechanisms).
- * Sorting is done in MongoDB using aggregation pipeline.
+ * Supports sorting, limiting, and paging via MongoDB aggregation pipeline.
  */
 export async function getAllExamsAdmin(
   this: ExamToolboxDatabase,
   field?: AdminExamSortField,
-  dir: AdminExamSortDir = 'asc',
-): Promise<AdminExamStub[]> {
+  dir: SortDir = 'asc',
+  page: number = 1,
+  limit: number = 20,
+): Promise<AdminExamsResult> {
   const sortDir = dir === 'asc' ? 1 : -1;
 
-  // Build aggregation pipeline with optional sorting
-  const pipeline: any[] = [];
+  // Enforce reasonable bounds on page and limit
+  page = Math.max(1, page);
+  limit = Math.max(1, Math.min(limit, 100)); // Cap at 100
+  const skip = (page - 1) * limit;
+
+  // Run aggregation for exams with paging
+  const examPipeline: any[] = [];
 
   // Add sort stage if a field is specified
   if (field) {
-    const sortField = field === 'owner' ? 'lastEditedBy' : field;
-    pipeline.push({ $sort: { [sortField]: sortDir } });
+    const dbField = field === 'owner' ? 'lastEditedBy' : field;
+    examPipeline.push({ $sort: { [dbField]: sortDir } });
   }
 
-  // Project only the fields needed for AdminExamStub
-  pipeline.push({
+  examPipeline.push({ $skip: skip });
+  examPipeline.push({ $limit: limit });
+  examPipeline.push({
     $project: {
       _id: 1,
       courseName: 1,
@@ -212,8 +232,32 @@ export async function getAllExamsAdmin(
     },
   });
 
-  const result = await this.collections.exams.aggregate(pipeline).toArray();
-  return result as AdminExamStub[];
+  const exams = await this.collections.exams.aggregate(examPipeline).toArray();
+
+  // Run separate count query (without skip/limit)
+  const countPipeline: any[] = [];
+  if (field) {
+    const dbField = field === 'owner' ? 'lastEditedBy' : field;
+    countPipeline.push({ $sort: { [dbField]: sortDir } });
+  }
+  countPipeline.push({ $count: 'total' });
+
+  const countResult = await this.collections.exams
+    .aggregate(countPipeline)
+    .toArray();
+  const total = countResult[0]?.total ?? 0;
+
+  const totalPages = Math.ceil(total / limit);
+
+  return {
+    items: exams as AdminExamStub[],
+    paging: {
+      page,
+      limit,
+      total,
+      totalPages,
+    },
+  };
 }
 
 /**

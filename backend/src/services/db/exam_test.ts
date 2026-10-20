@@ -96,7 +96,7 @@ function makeDb(docs: any[]): ExamToolboxDatabase {
       return { insertedId: doc._id };
     },
     aggregate: (/* deno-lint-ignore no-explicit-any */ pipeline: any[]) => {
-      // Simple mock aggregation supporting $sort and $project
+      // Simple mock aggregation supporting $sort, $skip, $limit, $count, and $project
       let result = [...docs];
       for (const stage of pipeline) {
         if (stage.$sort) {
@@ -107,6 +107,18 @@ function makeDb(docs: any[]): ExamToolboxDatabase {
             const cmp = aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
             return direction === 1 ? cmp : -cmp;
           });
+        } else if (stage.$skip) {
+          // Store skip for later application with limit
+          (result as any).__skip = stage.$skip;
+        } else if (stage.$limit) {
+          // Apply skip first, then limit
+          const skip = (result as any).__skip ?? 0;
+          result = result.slice(skip, skip + stage.$limit);
+          delete (result as any).__skip;
+        } else if (stage.$count) {
+          // Count returns total count before any skip/limit
+          const countField = stage.$count;
+          return { toArray: () => [{ [countField]: docs.length }] };
         } else if (stage.$project) {
           const projections = stage.$project;
           result = result.map(doc => {
@@ -162,10 +174,13 @@ function makeDb(docs: any[]): ExamToolboxDatabase {
 Deno.test('getAllExamsAdmin returns all exams as stubs with taskCount', () => {
   const docs = [makeExamDoc(), makeExamDoc({ _id: 'exam:2', tasks: [] })];
   const db = makeDb(docs);
-  return db.getAllExamsAdmin().then(stubs => {
+  return db.getAllExamsAdmin().then(result => {
+    const stubs = result.items;
     assertEquals(stubs.length, 2);
     assertEquals(stubs[0].taskCount, 4);
     assertEquals(stubs[1].taskCount, 0);
+    assertEquals(result.paging.total, 2);
+    assertEquals(result.paging.page, 1);
     // Tasks must not be part of the stub
     assertEquals('tasks' in stubs[0], false);
     assertEquals(stubs[0].courseName, 'Analysis');
@@ -191,13 +206,13 @@ Deno.test('getAllExamsAdmin sorts by taskCount in both directions', () => {
   const db = makeDb(docs);
   return db
     .getAllExamsAdmin('taskCount')
-    .then(stubs => {
-      const ids = stubs.map(s => s._id);
+    .then(result => {
+      const ids = result.items.map(s => s._id);
       assertEquals(ids, ['exam:a', 'exam:c', 'exam:b']);
       return db.getAllExamsAdmin('taskCount', 'desc');
     })
-    .then(stubs => {
-      const ids = stubs.map(s => s._id);
+    .then(result => {
+      const ids = result.items.map(s => s._id);
       assertEquals(ids, ['exam:b', 'exam:c', 'exam:a']);
     });
 });
@@ -209,9 +224,9 @@ Deno.test('getAllExamsAdmin sorts by date (string compare)', () => {
     makeExamDoc({ _id: 'exam:c', date: '2026-02-01' }),
   ];
   const db = makeDb(docs);
-  return db.getAllExamsAdmin('date', 'desc').then(stubs => {
+  return db.getAllExamsAdmin('date', 'desc').then(result => {
     assertEquals(
-      stubs.map(s => s._id),
+      result.items.map(s => s._id),
       ['exam:a', 'exam:c', 'exam:b'],
     );
   });
@@ -224,12 +239,78 @@ Deno.test('getAllExamsAdmin sorts by owner, missing lastEditedBy first', () => {
     makeExamDoc({ _id: 'exam:c', lastEditedBy: undefined }),
   ];
   const db = makeDb(docs);
-  return db.getAllExamsAdmin('owner').then(stubs => {
+  return db.getAllExamsAdmin('owner').then(result => {
     // Missing lastEditedBy sorts as '' -> first in ascending order
     assertEquals(
-      stubs.map(s => s._id),
+      result.items.map(s => s._id),
       ['exam:c', 'exam:b', 'exam:a'],
     );
+  });
+});
+
+Deno.test('getAllExamsAdmin supports paging with limit and page', () => {
+  // Create 5 exams
+  const docs = [
+    makeExamDoc({ _id: 'exam:1' }),
+    makeExamDoc({ _id: 'exam:2' }),
+    makeExamDoc({ _id: 'exam:3' }),
+    makeExamDoc({ _id: 'exam:4' }),
+    makeExamDoc({ _id: 'exam:5' }),
+  ];
+  const db = makeDb(docs);
+
+  return db
+    .getAllExamsAdmin(undefined, 'asc', 1, 2)
+    .then(result => {
+      // First page with limit 2
+      assertEquals(result.items.length, 2);
+      assertEquals(result.paging.page, 1);
+      assertEquals(result.paging.limit, 2);
+      assertEquals(result.paging.total, 5);
+      assertEquals(result.paging.totalPages, 3);
+
+      return db.getAllExamsAdmin(undefined, 'asc', 2, 2);
+    })
+    .then(result => {
+      // Second page
+      assertEquals(result.items.length, 2);
+      assertEquals(result.paging.page, 2);
+      assertEquals(result.paging.limit, 2);
+      assertEquals(result.paging.total, 5);
+      assertEquals(result.paging.totalPages, 3);
+
+      return db.getAllExamsAdmin(undefined, 'asc', 3, 2);
+    })
+    .then(result => {
+      // Third page with remaining item
+      assertEquals(result.items.length, 1);
+      assertEquals(result.paging.page, 3);
+      assertEquals(result.paging.totalPages, 3);
+    });
+});
+
+Deno.test('getAllExamsAdmin enforces limit bounds', () => {
+  const docs = [
+    makeExamDoc({ _id: 'exam:1' }),
+    makeExamDoc({ _id: 'exam:2' }),
+    makeExamDoc({ _id: 'exam:3' }),
+  ];
+  const db = makeDb(docs);
+
+  // Request more than max (100), should cap at 100
+  return db.getAllExamsAdmin(undefined, 'asc', 1, 150).then(result => {
+    assertEquals(result.paging.limit, 100);
+    assertEquals(result.items.length, 3); // Only 3 docs exist
+  });
+});
+
+Deno.test('getAllExamsAdmin enforces page bounds', () => {
+  const docs = [makeExamDoc({ _id: 'exam:1' })];
+  const db = makeDb(docs);
+
+  // Request page 0, should be normalized to page 1
+  return db.getAllExamsAdmin(undefined, 'asc', 0, 10).then(result => {
+    assertEquals(result.paging.page, 1);
   });
 });
 

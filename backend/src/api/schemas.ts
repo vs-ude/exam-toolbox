@@ -163,3 +163,43 @@ export const LogInfoSchema = z
     logFileBoundaryError: z.boolean(),
   })
   .openapi('LogInfo');
+
+// ── Paging schemas ────────────────────────────────────────────────────────────
+
+/** Query parameters for paginated endpoints. */
+export const PagingQuerySchema = z
+  .object({
+    page: z.string().optional().openapi({
+      description: 'Page number (1-based)',
+      example: '1',
+    }),
+    limit: z.string().optional().openapi({
+      description: 'Items per page (max 100)',
+      example: '20',
+    }),
+  })
+  .openapi('PagingQuery');
+
+/** Paging metadata returned by paginated endpoints. */
+export const PagingMetaSchema = z
+  .object({
+    page: z.number().openapi({ description: 'Current page number (1-based)' }),
+    limit: z.number().openapi({ description: 'Items per page' }),
+    total: z.number().openapi({ description: 'Total number of items' }),
+    totalPages: z.number().openapi({ description: 'Total number of pages' }),
+  })
+  .openapi('PagingMeta');
+
+/** Generic paginated response schema. Use with a specific item schema.
+ *
+ * Example:
+ * ```ts
+ * PaginatedResponseSchema(ExamStubSchema)
+ * ```
+ */
+export function PaginatedResponseSchema(ItemSchema: z.ZodType) {
+  return z.object({
+    items: z.array(ItemSchema),
+    paging: PagingMetaSchema,
+  });
+}
