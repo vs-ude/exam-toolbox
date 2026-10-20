@@ -467,15 +467,19 @@ export async function upsertExam(
     throw new HttpError(400, 'Exam data required');
   }
   let examId = c.req.param('examId');
+
+  // Convert raw JSON to Exam instance with fillMeta method
+  const exam = Object.assign(new Exam(), examData);
+
   if (!examId) {
-    delete examData._id;
-    examId = await deps.db.createExam(examData, user);
+    delete exam._id;
+    examId = await deps.db.createExam(exam, user);
     action = 'created';
   } else {
-    examData._id = examId;
+    exam._id = examId;
 
     try {
-      await deps.db.updateExam(examId, examData, user);
+      await deps.db.updateExam(examId, exam, user);
     } catch (_) {
       throw new HttpError(404, 'Exam not found');
     }
