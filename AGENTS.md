@@ -82,6 +82,8 @@ The full stack runs via Docker Compose:
 docker compose up --build --watch backend caddy frontend
 ```
 
+The UI is available at `http://localhost:8000` (the Caddy server port).
+Dev account information is provided in [DEVELOPMENT.md](DEVELOPMENT.md).
 Changes are hot-reloaded into the containers automatically — no manual rebuild is required.
 
 ## Conventions
