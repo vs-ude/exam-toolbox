@@ -1,0 +1,71 @@
+# mcpls configuration for exam-toolbox
+# Run with: mcpls --trust-project-config
+
+[mcp]
+
+[workspace]
+roots = []
+position_encodings = ["utf-8", "utf-16"]
+heuristics_max_depth = 10
+max_documents = 100
+max_file_size = 10485760
+indexing_ready_timeout_seconds = 30
+max_concurrent_server_starts = 8
+
+[[workspace.language_extensions]]
+extensions = ["ts", "mts", "cts"]
+language_id = "typescript"
+
+# Deno LSP for backend TypeScript files
+[[lsp_servers]]
+language_id = "typescript"
+name = "deno-lsp"
+command = "deno"
+args = ["lsp"]
+file_patterns = ["backend/**/*.ts"]
+timeout_seconds = 30
+request_timeout_seconds = 30
+handles = [
+  "hover",
+  "definition",
+  "type_definition",
+  "implementation",
+  "references",
+  "diagnostics",
+  "rename",
+  "completions",
+  "signature_help",
+  "document_symbols",
+  "workspace_symbols",
+  "format_document",
+  "code_actions",
+  "call_hierarchy",
+  "inlay_hints",
+  "declaration",
+  "type_hierarchy",
+  "document_highlights",
+  "format_range",
+  "selection_range",
+  "folding_range",
+]
+
+[lsp_servers.env]
+
+[lsp_servers.heuristics]
+project_markers = ["deno.json", "deno.lock"]
+
+# TypeScript server for frontend Angular files
+# Uses the globally installed tsserver directly
+[[lsp_servers]]
+language_id = "typescript"
+name = "tsserver"
+command = "tsserver"
+args = []
+file_patterns = ["frontend/**/*.ts"]
+timeout_seconds = 30
+request_timeout_seconds = 30
+
+[lsp_servers.env]
+
+[lsp_servers.heuristics]
+project_markers = ["package.json", "angular.json", "tsconfig.json"]

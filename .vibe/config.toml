@@ -1,0 +1,44 @@
+[[mcp_servers]]
+name = "mongodb"
+transport = "stdio"
+command = "deno"
+args = ["x", "--no-prompt", "mongodb-mcp-server@latest", "--readOnly"]
+
+[mcp_servers.env]
+MDB_MCP_CONNECTION_STRING = "mongodb://localhost:27017/examToolboxDB"
+
+[[mcp_servers]]
+name = "lsp"
+transport = "stdio"
+command = "mcpls --trust-project-config"
+
+[[mcp_servers]]
+name = "angular"
+transport = "stdio"
+command = "npm"
+args = ["--prefix", "frontend/", "run", "ng", "mcp"]
+
+[[mcp_servers]]
+name = "chrome"
+transport = "stdio"
+command = "deno"
+args = [
+  "x",
+  "--no-prompt",
+  "chrome-devtools-mcp@latest",
+  "--no-usage-statistics",
+  "-e",
+  "/usr/bin/helium-browser",
+]
+
+[tools.lsp]
+permission = "always"
+
+[tools.mongodb]
+permission = "always"
+
+[tools.angular]
+permission = "always"
+
+[tools.chrome]
+permission = "always"
