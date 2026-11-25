@@ -21,15 +21,15 @@ args = ["--prefix", "frontend/", "run", "ng", "mcp"]
 [[mcp_servers]]
 name = "chrome"
 transport = "stdio"
-command = "deno"
+command = "npx"
 args = [
-  "x",
-  "--no-prompt",
+  "-y",
   "chrome-devtools-mcp@latest",
   "--no-usage-statistics",
-  "-e",
-  "/usr/bin/helium-browser",
+  "--headless",
+  "--executablePath=/usr/bin/helium-browser",
 ]
+env = { "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS" = "1" }
 
 [tools.lsp]
 permission = "always"
@@ -41,4 +41,7 @@ permission = "always"
 permission = "always"
 
 [tools.chrome]
+permission = "always"
+
+[tools.grep]
 permission = "always"
