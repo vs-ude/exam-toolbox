@@ -34,7 +34,7 @@ exam-toolbox/
 │       ├── pages/        # Individual page templates (title, info, concept, …)
 │       └── task_types/   # Per-task-type Eta templates
 ├── caddy/                # Caddy reverse proxy + public static asset host
-├── docs/                 # OpenAPI specifications and Bruno API client collection
+├── docs/                 # OpenAPI specifications, Bruno API client collection, ADRs
 ├── frontend/             # Angular 22 application (hot-reloaded in dev container via ng serve)
 ├── ldap/                 # Bootstrap LDIF data for local/dev LDAP with role mapping
 ├── periodical/           # Cron container that removes stale job directories
