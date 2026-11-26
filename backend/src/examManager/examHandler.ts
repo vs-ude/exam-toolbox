@@ -375,7 +375,9 @@ export async function generateExams(
     progress: { total: totalTasks, completed: 0, failed: 0 },
     jobDir,
     createdAt: new Date(),
-    studentData,
+    studentData: studentData as [
+      { studentId: string; firstName: string; lastName: string },
+    ],
     examCodes: [],
     studentResults: [],
   };

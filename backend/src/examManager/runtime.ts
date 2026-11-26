@@ -32,7 +32,7 @@ export interface ExamGenerationJob {
   jobDir: string;
   zipPath?: string;
   createdAt: Date;
-  studentData: unknown[];
+  studentData: [{ studentId: string; firstName: string; lastName: string }];
   examCodes: { de: string; en: string }[];
   studentResults: StudentResult[];
 }
