@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
 
       - name: Prettier check
-        run: npx prettier --check **/*.{ts,html,scss,json,yaml,yml,md}
+        run: npm run format:check
 
   shared-types:
     runs-on: ubuntu-latest
