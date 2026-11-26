@@ -5,10 +5,10 @@ FILES=$(git diff --cached --name-only --diff-filter=ACMR | sed 's| |\\ |g')
 
 # Check if files are properly formatted
 export DENO_NO_PROMPT=1
-echo "$FILES" | xargs deno x prettier --ignore-unknown --check
+echo "$FILES" | xargs deno run pre-commit
 
 if [ $? -ne 0 ]; then
-  echo ">>> Formatting issues in staged files. Rejecting commit"
+  echo ">>> Formatting issues in staged files. Rejecting commit. Run 'deno run format' in the root folder to fix."
   exit 1
 fi
 

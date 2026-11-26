@@ -1,5 +1,6 @@
 .agents/
 .angular/
+.gitlab-ci-local/
 coverage/
 dist/
 docs/exam-toolbox-api/

@@ -1,0 +1,26 @@
+{
+  "name": "exam-toolbox",
+  "version": "0.2.0",
+  "description": "An internal web application for higher-education staff to author exam templates, preview rendered PDFs, and mass-generate personalised exam PDFs for printing.",
+  "homepage": "https://github.com/vs-ude/exam-toolbox#readme",
+  "bugs": {
+    "url": "https://github.com/vs-ude/exam-toolbox/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vs-ude/exam-toolbox.git"
+  },
+  "license": "BSD-3-Clause",
+  "author": "VS.UDE",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "format": "prettier --write **/*.{ts,scss,json,yaml,yml,html,md}",
+    "format:check": "prettier --check **/*.{ts,scss,json,yaml,yml,html,md}",
+    "pre-commit": "prettier --ignore-unknown --check"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}
