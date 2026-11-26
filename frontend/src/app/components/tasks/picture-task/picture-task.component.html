@@ -13,7 +13,7 @@
       <div class="image_preview_container">
         @if (task.questionPicture.url[lang]) {
           <div class="preview_container">
-            <img [src]="task.questionPicture.url[lang]" class="image_preview" />
+            <img [src]="previewUrls.question[lang]" class="image_preview" />
             <span class="remove_image">
               <div class="icon_wrapper footer_icon_delete">
                 <mat-icon
@@ -59,7 +59,7 @@
         <!-- Language B -->
         @if (task.questionPicture.url[lang]) {
           <div class="preview_container">
-            <img [src]="task.questionPicture.url[lang]" class="image_preview" />
+            <img [src]="previewUrls.question[lang]" class="image_preview" />
             <span class="remove_image">
               <div class="icon_wrapper footer_icon_delete">
                 <mat-icon
@@ -107,7 +107,7 @@
       <div class="image_preview_container">
         @if (task.solutionPicture.url[lang]) {
           <div class="preview_container">
-            <img [src]="task.solutionPicture.url[lang]" class="image_preview" />
+            <img [src]="previewUrls.solution[lang]" class="image_preview" />
             <span class="remove_image">
               <div class="icon_wrapper footer_icon_delete">
                 <mat-icon
@@ -153,7 +153,7 @@
         <!-- Language B -->
         @if (task.solutionPicture.url[lang]) {
           <div class="preview_container">
-            <img [src]="task.solutionPicture.url[lang]" class="image_preview" />
+            <img [src]="previewUrls.solution[lang]" class="image_preview" />
             <span class="remove_image">
               <div class="icon_wrapper footer_icon_delete">
                 <mat-icon

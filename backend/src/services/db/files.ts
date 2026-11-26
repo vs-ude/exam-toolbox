@@ -7,6 +7,13 @@ export async function createFileTrackerEntry(
   await this.collections.fileTracker.insertOne(entry);
 }
 
+export async function getFileTrackerByPath(
+  this: ExamToolboxDatabase,
+  path: string,
+): Promise<Record<string, unknown> | null> {
+  return await this.collections.fileTracker.findOne({ path });
+}
+
 export async function addFileRef(
   this: ExamToolboxDatabase,
   fileName: string,

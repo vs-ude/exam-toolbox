@@ -130,6 +130,7 @@ export class ExamToolboxDatabase {
   public addFileRef = f.addFileRef;
   public clearFileTracker = f.clearFileTracker;
   public createFileTrackerEntry = f.createFileTrackerEntry;
+  public getFileTrackerByPath = f.getFileTrackerByPath;
 
   public clearTags = g.clearTags;
   public createTag = g.createTag;

@@ -37,6 +37,18 @@ export class PictureTaskComponent extends BaseTaskComponent {
 
   public readonly publicPath = environment.publicPath;
 
+  // Display-only preview URLs (object URLs of blobs fetched via the proxy).
+  // The task itself keeps the canonical backend path ('./uploads/<hash>'),
+  // which must not be put into <img src> directly: plain img requests carry
+  // no Authorization header, so the proxy's forward_auth would reject them.
+  public previewUrls: Record<
+    'question' | 'solution',
+    Record<Language, string>
+  > = {
+    question: { A: '', B: '' },
+    solution: { A: '', B: '' },
+  };
+
   // The task object now uses { A: string, B: string } for its URL properties.
   // We use 'any' casting to modify the nested task structure safely for the refactor.
   public task: PictureTask = {
@@ -58,18 +70,18 @@ export class PictureTaskComponent extends BaseTaskComponent {
     if (this.preTask) {
       this.task = this.preTask as PictureTask;
 
-      // Initial download for existing files
+      // Initial preview load for existing files
       if (this.task.questionPicture.url.A) {
-        this.downloadFile(this.task.questionPicture.url.A, 'A', 'question');
+        this.loadPreview(this.task.questionPicture.url.A, 'A', 'question');
       }
       if (this.task.questionPicture.url.B) {
-        this.downloadFile(this.task.questionPicture.url.B, 'B', 'question');
+        this.loadPreview(this.task.questionPicture.url.B, 'B', 'question');
       }
       if (this.task.solutionPicture.url.A) {
-        this.downloadFile(this.task.solutionPicture.url.A, 'A', 'solution');
+        this.loadPreview(this.task.solutionPicture.url.A, 'A', 'solution');
       }
       if (this.task.solutionPicture.url.B) {
-        this.downloadFile(this.task.solutionPicture.url.B, 'B', 'solution');
+        this.loadPreview(this.task.solutionPicture.url.B, 'B', 'solution');
       }
       return;
     }
@@ -143,21 +155,20 @@ export class PictureTaskComponent extends BaseTaskComponent {
     this.taskChangeEvent.emit(this.task);
   }
 
-  private downloadFile(
+  /**
+   * Loads the preview for an already uploaded asset. The file itself is
+   * fetched through the reverse proxy (see ApiService.downloadFile), which
+   * authorizes the request via forward_auth; the stored backend path in the
+   * task is left untouched.
+   */
+  private loadPreview(
     url: string,
     lang: Language,
     type: 'question' | 'solution',
   ) {
     this.api.downloadFile(url).subscribe(
-      response => {
-        const newBlob = new Blob([response], { type: response.type });
-
-        let reader = new FileReader();
-        reader.readAsDataURL(newBlob);
-        reader.onload = () => {
-          const dataUrl = reader.result as string;
-          this.setPictureFrontendUrl(dataUrl, lang, type);
-        };
+      blob => {
+        this.setPreviewUrl(URL.createObjectURL(blob), lang, type);
       },
       error => {
         console.error('Error downloading file: ', error);
@@ -170,22 +181,19 @@ export class PictureTaskComponent extends BaseTaskComponent {
     lang: Language,
     type: 'question' | 'solution',
   ) {
-    let reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      this.setPictureFrontendUrl(dataUrl, lang, type);
-    };
+    this.setPreviewUrl(URL.createObjectURL(file), lang, type);
   }
 
-  private setPictureFrontendUrl(
+  private setPreviewUrl(
     url: string,
     lang: Language,
     type: 'question' | 'solution',
   ) {
-    const urlKey = type === 'question' ? 'questionPicture' : 'solutionPicture';
-    (this.task[urlKey] as any).url[lang] = url;
-    this.taskChangeEvent.emit(this.task);
+    const old = this.previewUrls[type][lang];
+    if (old.startsWith('blob:')) {
+      URL.revokeObjectURL(old);
+    }
+    this.previewUrls[type][lang] = url;
   }
 
   /**
@@ -196,6 +204,7 @@ export class PictureTaskComponent extends BaseTaskComponent {
   public onRemovePreview(lang: Language, type: 'question' | 'solution') {
     const urlKey = type === 'question' ? 'questionPicture' : 'solutionPicture';
     (this.task[urlKey] as any).url[lang] = '';
+    this.setPreviewUrl('', lang, type);
     this.taskChangeEvent.emit(this.task);
   }
 }

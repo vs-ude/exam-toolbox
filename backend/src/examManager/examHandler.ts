@@ -256,6 +256,7 @@ export async function uploadFile(
 
   const fileTrackerEntry: Record<string, unknown> = {
     name: file.name,
+    path: `uploads/${hashedFileName}`,
     refs: [],
     timeToLive: 7,
   };

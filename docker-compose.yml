@@ -8,7 +8,7 @@ services:
     volumes:
       - ./caddy/conf:/etc/caddy
       - caddy_data:/data # https://caddyserver.com/docs/conventions#data-directory
-      - uploads:/app/uploads
+      - uploads:/srv/uploads
     networks:
       - web
     depends_on:

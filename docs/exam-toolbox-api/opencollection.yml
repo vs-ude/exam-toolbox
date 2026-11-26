@@ -27,7 +27,7 @@ extensions:
     openapi:
       - sourceUrl: http://localhost:8000/api/doc
         groupBy: tags
-        lastSyncDate: 2026-10-19T13:54:16.679Z
-        specHash: 3f6474e2afde59b7e48b5d58d0a1a971
+        lastSyncDate: 2026-10-20T14:01:27.600Z
+        specHash: 42c330f2f405c3e09c06cc04a1b21c73
         autoCheck: false
         autoCheckInterval: 5

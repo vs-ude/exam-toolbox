@@ -1,0 +1,65 @@
+info:
+  name: Validate file access for Caddy forward-auth
+  type: http
+  seq: 4
+  tags:
+    - Auth
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/auth/validate/file"
+  headers:
+    - name: x-forwarded-uri
+      value: uploads/hashofareallybigimage.png
+      description: The path of the file to validate access for.
+  params:
+    - name: f
+      value: ""
+      type: query
+      description: The path of the file to validate access for.
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Authentication successful
+    request:
+      url: "{{baseUrl}}/api/auth/validate/file"
+      method: GET
+      params:
+        - name: path
+          value: ""
+          type: path
+          description: The path of the file to validate
+    response:
+      status: 200
+      statusText: OK
+      body:
+        type: text
+        data: ""
+  - name: 401 Response
+    description: Authentication failed
+    request:
+      url: "{{baseUrl}}/api/auth/validate/file"
+      method: GET
+      params:
+        - name: path
+          value: ""
+          type: path
+          description: The path of the file to validate
+    response:
+      status: 401
+      statusText: Unauthorized
+      body:
+        type: text
+        data: ""
+
+docs: Endpoint for Caddy forward-auth to validate JWT tokens for uploaded file access. Logs request details for debugging.

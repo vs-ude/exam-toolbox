@@ -8,6 +8,7 @@ import {
 } from '@hono/zod-openapi';
 
 import { authenticate } from '../services/auth.ts';
+import { getConfig } from '../config/mod.ts';
 import { getOrCreateDb } from '../services/mod.ts';
 import { AppEnv } from '../types/context.ts';
 import { HandlerResult, HttpError } from '../types/handler.ts';
@@ -93,6 +94,45 @@ export function configureAuthRouter(): OpenAPIHono<AppEnv> {
     handler: c => handle(c, () => logout(c)),
   });
 
+  const validateFileRoute = defineOpenAPIRoute<RouteConfig, AppEnv>({
+    route: createRoute({
+      method: 'get',
+      path: '/validate/file',
+      tags: ['Auth'],
+      summary: 'Validate file access for Caddy forward-auth',
+      description:
+        'Endpoint for a reverse proxy forward-auth to validate JWT tokens for uploaded file access. If both query param and header field are provided, the query param takes precedence.',
+      security: [{ Bearer: [] }],
+      request: {
+        query: z.object({
+          f: z.string().optional().openapi({
+            example: 'uploads/hashofareallybigimage.png',
+            description: 'The path of the file to validate access for.',
+          }),
+        }),
+        headers: z.object({
+          'x-forwarded-uri': z.string().optional().openapi({
+            example: 'uploads/hashofareallybigimage.png',
+            description: 'The path of the file to validate access for.',
+          }),
+        }),
+      },
+      responses: {
+        200: {
+          description: 'Access to the requested asset granted',
+        },
+        401: {
+          description: 'Authentication failed',
+        },
+        403: {
+          description:
+            'Forbidden: the user lacks the required rights or the requested path is not a known uploaded asset',
+        },
+      },
+    }),
+    handler: c => handle(c, () => validateFileAccess(c)),
+  });
+
   const entitiesRoute = defineOpenAPIRoute<RouteConfig, AppEnv>({
     route: createRoute({
       method: 'get',
@@ -122,7 +162,13 @@ export function configureAuthRouter(): OpenAPIHono<AppEnv> {
 
   const router = new OpenAPIHono<AppEnv>();
 
-  router.openapiRoutes([validateRoute, loginRoute, logoutRoute, entitiesRoute]);
+  router.openapiRoutes([
+    validateRoute,
+    loginRoute,
+    logoutRoute,
+    validateFileRoute,
+    entitiesRoute,
+  ]);
 
   return router;
 }
@@ -131,6 +177,56 @@ export function configureAuthRouter(): OpenAPIHono<AppEnv> {
 
 // The actual validation is done by middleware
 function success(_: Context<AppEnv>): HandlerResult {
+  return { kind: 'json', status: 200, body: null };
+}
+
+/**
+ * Validates file access for Caddy forward-auth.
+ *
+ * The JWT itself is verified by the middleware. On top of that, this
+ * handler authorizes the requested asset: the user needs content-access
+ * rights (admin or full groups, mirroring the checkAccess middleware) and
+ * the requested path must be a known uploaded asset, i.e. have an
+ * association in the file tracker database collection.
+ *
+ * The requested path is taken from the `f` query parameter if present,
+ * otherwise from the `X-Forwarded-Uri` header set by Caddy's forward_auth.
+ */
+async function validateFileAccess(c: Context<AppEnv>): Promise<HandlerResult> {
+  const user = c.get('jwtPayload');
+  if (!user) {
+    throw new HttpError(401, 'Unauthorized');
+  }
+
+  const rawPath = c.req.query('f') ?? c.req.header('x-forwarded-uri') ?? '';
+  const requestedPath = rawPath.split('?')[0].replace(/^\/+/, '');
+
+  // Only files directly below uploads/ with a plain file name are valid
+  // asset requests. This also rejects path traversal attempts.
+  if (!/^uploads\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(requestedPath)) {
+    console.warn('[Caddy Forward-Auth] Rejected invalid path:', rawPath);
+    throw new HttpError(403, 'Forbidden');
+  }
+
+  const config = getConfig();
+  const allowedGroups = config.auth.ldap.groups.admin.concat(
+    config.auth.ldap.groups.full,
+  );
+  if (user.groups.filter(g => allowedGroups.includes(g)).length === 0) {
+    console.warn(
+      '[Caddy Forward-Auth] Rejected user without rights:',
+      user.sub,
+    );
+    throw new HttpError(403, 'Forbidden');
+  }
+
+  const db = await getOrCreateDb();
+  const entry = await db.getFileTrackerByPath(requestedPath);
+  if (!entry) {
+    console.warn('[Caddy Forward-Auth] Rejected unknown asset:', requestedPath);
+    throw new HttpError(403, 'Forbidden');
+  }
+
   return { kind: 'json', status: 200, body: null };
 }
 

@@ -130,11 +130,19 @@ export class ApiService {
     return this.http.post(`${this.apiUrl}/upload`, formData);
   }
 
-  downloadFile(fileUrl: string) {
-    return this.http.get(`${this.apiUrl}/download`, {
-      responseType: 'blob',
-      params: { fileUrl },
-    });
+  /**
+   * Downloads an uploaded asset through the reverse proxy (see
+   * docs/adr/0001-Caddy-for-asset-delivery). The stored path (e.g.
+   * './uploads/<hash>.png') is relative to the backend workdir, so it is
+   * normalized to the proxy's asset route. The auth interceptor attaches
+   * the Bearer token; the proxy forwards it to the backend (forward_auth),
+   * which authorizes the request before the proxy serves the file.
+   */
+  downloadFile(fileUrl: string): Observable<Blob> {
+    const assetPath = fileUrl.startsWith('/')
+      ? fileUrl
+      : '/' + fileUrl.replace(/^\.\//, '');
+    return this.http.get(assetPath, { responseType: 'blob' });
   }
 
   getJobStatus(jobId: string): Observable<JobStatus> {

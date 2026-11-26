@@ -64,6 +64,7 @@ export const tagSchema = {
 export const fileTrackerSchema = {
   _id: dbId('file'),
   name: v.string(),
+  path: v.optional(v.string()),
   refs: v.optional(v.array(v.string())),
 };
 

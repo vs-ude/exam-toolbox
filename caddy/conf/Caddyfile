@@ -13,8 +13,12 @@
     file_server
   }
 
-  # TODO: We must ensure that only users with proper authorization are allowed to read files
   route /uploads/* {
+    forward_auth backend:3000 {
+      uri /api/auth/validate/file
+      header_up authorization {header.authorization}
+    }
+
     root * /srv/
     file_server
   }
