@@ -24,9 +24,6 @@ jobs:
         with:
           packages: ghostscript imagemagick qrencode zbar-tools zip
 
-      # - name: Run linter
-      #   run: deno lint
-
       - name: Run tests
         run: deno task test:integration
         working-directory: backend

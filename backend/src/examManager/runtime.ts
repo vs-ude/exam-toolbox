@@ -32,16 +32,16 @@ export interface ExamGenerationJob {
   jobDir: string;
   zipPath?: string;
   createdAt: Date;
-  studentData: any[];
+  studentData: unknown[];
   examCodes: { de: string; en: string }[];
   studentResults: StudentResult[];
 }
 
 // a union type for all possible tasks that a worker can handle
 export type GenerationTask =
-  | { type: 'student'; [key: string]: any }
-  | { type: 'solution'; [key: string]: any }
-  | { type: 'log'; [key: string]: any };
+  | { type: 'student'; [key: string]: unknown }
+  | { type: 'solution'; [key: string]: unknown }
+  | { type: 'log'; [key: string]: unknown };
 
 export interface RuntimeConfig {
   basePath: string;
