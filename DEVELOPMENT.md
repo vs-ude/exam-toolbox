@@ -42,6 +42,13 @@ exam-toolbox/
 └── docker-compose.yml
 ```
 
+## Architecture decision records
+
+Significant architectural decisions are documented as ADRs in [`docs/decisions/`](docs/decisions/),
+using date-prefixed filenames (e.g. `2024-11-02-choose-core-tech-stack.md`).
+When you make or change a decision that affects the system's structure,
+add a new ADR there instead of burying it in code comments.
+
 ## Getting started
 
 ### Prerequisites
